@@ -19,6 +19,7 @@ Teknik Beceriler ve Araçlar:
 """
 
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+MODELS = ["gemini-3.8-flash", "gemini-2.5-flash-lite"]
 
 
 @app.route("/")
@@ -34,23 +35,30 @@ def chat():
     if not user_message:
         return jsonify({"reply": "Lütfen bir soru yaz."}), 400
 
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=user_message,
-            config=types.GenerateContentConfig(
-                system_instruction=(
-                    "Sen Duru Purcu'nun kişisel CV asistanısın. "
-                    "Aşağıdaki CV bilgilerine dayanarak ziyaretçilerin sorularını kısa, net, "
-                    "samimi ve profesyonel biçimde yanıtla. CV'de olmayan bir konuda uydurma; "
-                    "bilginin CV'de yer almadığını belirt.\n\n" + CV_TEXT
-                ),
-                temperature=0.4,
-            ),
-        )
-        return jsonify({"reply": response.text})
-    except Exception as e:
-        return jsonify({"reply": f"Şu an yanıt üretilemedi: {str(e)}"}), 500
+    config = types.GenerateContentConfig(
+        system_instruction=(
+            "Sen Duru Purcu'nun kişisel CV asistanısın. "
+            "Aşağıdaki CV bilgilerine dayanarak ziyaretçilerin sorularını kısa, net, "
+            "samimi ve profesyonel biçimde yanıtla. CV'de olmayan bir konuda uydurma; "
+            "bilginin CV'de yer almadığını belirt.\n\n" + CV_TEXT
+        ),
+        temperature=0.4,
+    )
+
+    last_error = None
+    for model_name in MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=user_message,
+                config=config,
+            )
+            if response.text:
+                return jsonify({"reply": response.text})
+        except Exception as e:
+            last_error = e
+
+    return jsonify({"reply": f"Şu an yanıt üretilemedi: {str(last_error)}"}), 500
 
 
 if __name__ == "__main__":
